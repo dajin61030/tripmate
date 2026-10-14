@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.tripmate.member.SocialAccountMapper">
+    <resultMap id="socialMemberResultMap" type="com.tripmate.member.Member">
+        <id column="member_id" property="memberId"/>
+        <result column="email" property="email"/>
+        <result column="password" property="password"/>
+        <result column="nickname" property="nickname"/>
+        <result column="kakaopay_link" property="kakaopayLink"/>
+        <result column="toss_link" property="tossLink"/>
+        <result column="created_at" property="createdAt"/>
+    </resultMap>
+
+    <resultMap id="socialAccountResultMap" type="com.tripmate.member.SocialAccount">
+        <result column="provider" property="provider"/>
+        <result column="provider_user_id" property="providerUserId"/>
+        <association property="member" resultMap="socialMemberResultMap"/>
+    </resultMap>
+
+    <select id="findMemberByIdentity" resultMap="socialAccountResultMap">
+        SELECT s.provider, s.provider_user_id,
+               m.member_id, m.email, m.password, m.nickname, m.kakaopay_link, m.toss_link, m.created_at
+        FROM social_account s
+        INNER JOIN member m ON m.member_id = s.member_id
+        WHERE s.provider = #{provider} AND s.provider_user_id = #{providerUserId}
+    </select>
+
+    <insert id="insert">
+        INSERT INTO social_account (member_id, provider, provider_user_id)
+        VALUES (#{memberId}, #{provider}, #{providerUserId})
+    </insert>
+</mapper>

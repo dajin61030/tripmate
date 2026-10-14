@@ -112,7 +112,19 @@ public class MemberController {
     @GetMapping("/account")
     public String account(@AuthenticationPrincipal MemberPrincipal principal, Model model) {
         model.addAttribute("profileNickname", principal.getNickname());
-        model.addAttribute("profileEmail", principal.getUsername());
+        if (principal instanceof SocialMemberPrincipal socialUser) {
+            model.addAttribute("profileEmail", socialUser.getEmailAddress());
+            String provider = socialUser.getProvider();
+            String providerName = switch (provider == null ? "" : provider) {
+                case "google" -> "Google";
+                case "kakao" -> "카카오";
+                case "naver" -> "네이버";
+                default -> "소셜";
+            };
+            model.addAttribute("profileProviderName", providerName);
+        } else {
+            model.addAttribute("profileEmail", principal.getUsername());
+        }
         return "account";
     }
 

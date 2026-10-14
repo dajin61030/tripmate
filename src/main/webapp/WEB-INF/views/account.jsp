@@ -25,7 +25,7 @@
         <p class="card-description">트립메이트에 로그인했습니다.</p>
         <dl class="profile-details">
             <div><dt>닉네임</dt><dd><c:out value="${profileNickname}" /></dd></div>
-            <div><dt>이메일</dt><dd><c:out value="${profileEmail}" /></dd></div>
+            <div><dt>이메일</dt><dd><c:choose><c:when test="${not empty profileEmail}"><c:out value="${profileEmail}" /></c:when><c:otherwise>등록된 이메일 없음<c:if test="${not empty profileProviderName}"> (<c:out value="${profileProviderName}" /> 계정 로그인)</c:if></c:otherwise></c:choose></dd></div>
         </dl>
         <form action="<c:out value='${logoutUrl}' />" method="post">
             <input type="hidden" name="<c:out value='${_csrf.parameterName}' />" value="<c:out value='${_csrf.token}' />">

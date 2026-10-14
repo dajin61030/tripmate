@@ -65,7 +65,7 @@ class EmailVerificationServiceTest {
         assertThat(sent.retryAfterSeconds()).isEqualTo(60);
         assertThat(service.verify("USER@example.com", code(), session).verified()).isTrue();
         assertThat(service.completeSignup("user@example.com", session, () -> 42L)).isEqualTo(42L);
-        assertThat(service.isVerified("user@example.com", session)).isFalse();
+        assertThat(service.status("user@example.com", session).verified()).isFalse();
         assertFailure(() -> service.completeSignup("user@example.com", session, () -> 43L), HttpStatus.BAD_REQUEST);
     }
 
@@ -92,7 +92,7 @@ class EmailVerificationServiceTest {
         clock.advance(299);
         assertThat(service.verify("user@example.com", code(), session).expiresInSeconds()).isEqualTo(1);
         clock.advance(1);
-        assertThat(service.isVerified("user@example.com", session)).isFalse();
+        assertThat(service.status("user@example.com", session).verified()).isFalse();
         assertFailure(() -> service.completeSignup("user@example.com", session, () -> 1), HttpStatus.BAD_REQUEST);
     }
 
@@ -111,7 +111,7 @@ class EmailVerificationServiceTest {
         }
         assertFailure(() -> service.verify("user@example.com", null, session), HttpStatus.TOO_MANY_REQUESTS);
         assertFailure(() -> service.verify("user@example.com", code(), session), HttpStatus.TOO_MANY_REQUESTS);
-        assertThat(service.isVerified("user@example.com", session)).isFalse();
+        assertThat(service.status("user@example.com", session).verified()).isFalse();
     }
 
     @Test
@@ -129,7 +129,7 @@ class EmailVerificationServiceTest {
         clock.advance(60);
         send();
         assertThat(code()).isNotEqualTo(earlierCode);
-        assertThat(service.isVerified("user@example.com", session)).isFalse();
+        assertThat(service.status("user@example.com", session).verified()).isFalse();
         assertFailure(() -> service.verify("user@example.com", earlierCode, session), HttpStatus.BAD_REQUEST);
         assertThat(service.verify("user@example.com", code(), session).verified()).isTrue();
     }
@@ -208,7 +208,7 @@ class EmailVerificationServiceTest {
         assertThatThrownBy(() -> service.completeSignup("user@example.com", session, () -> {
             throw new IllegalStateException("database unavailable");
         })).isInstanceOf(IllegalStateException.class);
-        assertThat(service.isVerified("user@example.com", session)).isTrue();
+        assertThat(service.status("user@example.com", session).verified()).isTrue();
         assertThat(service.completeSignup("user@example.com", session, () -> 1)).isEqualTo(1);
     }
 
@@ -225,7 +225,7 @@ class EmailVerificationServiceTest {
         service.verify("user@example.com", code(), session);
         clock.advance(60);
         assertFailure(this::send, HttpStatus.SERVICE_UNAVAILABLE);
-        assertThat(service.isVerified("user@example.com", session)).isFalse();
+        assertThat(service.status("user@example.com", session).verified()).isFalse();
         assertFailure(this::send, HttpStatus.TOO_MANY_REQUESTS);
         assertThat(attempts.get()).isEqualTo(2);
     }

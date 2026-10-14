@@ -38,6 +38,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Auth integration tests are pinned to a disposable H2 database, never the shared RDS. */
 @SpringBootTest(properties = {
         "spring.config.import=",
+        "app.google-login.enabled=false",
+        "app.kakao-login.enabled=false", "app.naver-login.enabled=false",
         "spring.datasource.url=jdbc:h2:mem:tripmate-auth;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE",
         "spring.datasource.driver-class-name=org.h2.Driver",
         "spring.datasource.username=sa",

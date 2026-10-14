@@ -28,6 +28,8 @@ import static org.mockito.Mockito.verify;
 /** Exercises actual Tomcat/JSP rendering with disposable data, not mock view forwards. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "spring.config.import=",
+        "app.google-login.enabled=false",
+        "app.kakao-login.enabled=false", "app.naver-login.enabled=false",
         "server.address=127.0.0.1",
         "spring.datasource.url=jdbc:h2:mem:tripmate-auth-pages;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE",
         "spring.datasource.driver-class-name=org.h2.Driver",

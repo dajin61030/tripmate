@@ -17,7 +17,6 @@ import java.util.Map;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -38,7 +37,6 @@ public class EmailVerificationService {
     private final Object sessionStateLock = new Object();
     private final Map<String, RateWindow> rateLimits = new HashMap<>();
 
-    @Autowired
     public EmailVerificationService(EmailVerificationSender sender, MemberService memberService,
                                      Validator validator,
                                      @Qualifier("emailVerificationClock") Clock clock) {
@@ -135,10 +133,6 @@ public class EmailVerificationService {
             state.challenge = null;
             return result;
         }
-    }
-
-    public boolean isVerified(String email, HttpSession session) {
-        return status(email, session).verified();
     }
 
     public Status status(String rawEmail, HttpSession session) {

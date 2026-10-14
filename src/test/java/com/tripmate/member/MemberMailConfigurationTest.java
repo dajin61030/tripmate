@@ -18,6 +18,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Uses the actual Gmail sender with explicitly empty credentials; never reads local secrets. */
 @SpringBootTest(properties = {
         "spring.config.import=",
+        "app.google-login.enabled=false",
+        "app.kakao-login.enabled=false", "app.naver-login.enabled=false",
         "spring.datasource.url=jdbc:h2:mem:tripmate-mail-config;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE",
         "spring.datasource.driver-class-name=org.h2.Driver",
         "spring.datasource.username=sa",

@@ -39,6 +39,35 @@
         <c:if test="${not empty validationErrors}">
             <div class="notice notice-error" role="alert">입력 내용을 확인해 주세요. 보안을 위해 비밀번호를 다시 입력해야 합니다.</div>
         </c:if>
+        <c:if test="${googleLoginEnabled or kakaoLoginEnabled or naverLoginEnabled}">
+            <c:if test="${not empty googleLoginError}">
+                <div class="notice notice-error" role="alert"><c:out value="${googleLoginError}" /></div>
+            </c:if>
+            <div class="social-login">
+                <c:if test="${googleLoginEnabled}">
+                    <c:url var="googleLoginUrl" value="/oauth2/authorization/google" />
+                    <div class="social-option">
+                        <a class="button button-social button-full" href="<c:out value='${googleLoginUrl}' />" aria-describedby="google-signup-hint">Google로 계속하기</a>
+                        <p class="field-hint" id="google-signup-hint">처음 이용하면 Google 동의 후 트립메이트 계정이 만들어집니다. 같은 이메일로 이미 가입했다면 이메일로 로그인해 주세요.</p>
+                    </div>
+                </c:if>
+                <c:if test="${kakaoLoginEnabled}">
+                    <c:url var="kakaoLoginUrl" value="/oauth2/authorization/kakao" />
+                    <div class="social-option">
+                        <a class="button button-social button-full" href="<c:out value='${kakaoLoginUrl}' />" aria-describedby="kakao-signup-hint">카카오로 계속하기</a>
+                        <p class="field-hint" id="kakao-signup-hint">처음 이용하면 카카오 동의 후 계정이 만들어집니다. 이메일 제공 없이도 가입할 수 있어요.</p>
+                    </div>
+                </c:if>
+                <c:if test="${naverLoginEnabled}">
+                    <c:url var="naverLoginUrl" value="/oauth2/authorization/naver" />
+                    <div class="social-option">
+                        <a class="button button-social button-full" href="<c:out value='${naverLoginUrl}' />" aria-describedby="naver-signup-hint">네이버로 계속하기</a>
+                        <p class="field-hint" id="naver-signup-hint">처음 이용하면 네이버 동의 후 계정이 만들어집니다. 이메일 제공 없이도 가입할 수 있어요.</p>
+                    </div>
+                </c:if>
+            </div>
+            <p class="form-divider"><span>또는 이메일로 회원가입</span></p>
+        </c:if>
         <noscript><div class="notice notice-error">이메일 인증을 위해 브라우저에서 JavaScript를 켜 주세요.</div></noscript>
         <form action="<c:out value='${membersUrl}' />" method="post" class="auth-form"
               data-email-verified="<c:out value='${emailVerified eq true}' />"
