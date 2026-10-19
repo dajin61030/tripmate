@@ -26,6 +26,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.servlet.support.RequestContextUtils;
 
 @Controller
 public class MemberController {
@@ -52,6 +53,15 @@ public class MemberController {
         model.addAttribute("signupRequest", new SignupRequest());
         addVerificationState(model, null, null);
         return "signup";
+    }
+
+    @GetMapping("/signup/complete")
+    public String signupComplete(HttpServletRequest request) {
+        Map<String, ?> flash = RequestContextUtils.getInputFlashMap(request);
+        if (flash == null || !Boolean.TRUE.equals(flash.get("signupComplete"))) {
+            return "redirect:/signup";
+        }
+        return "signup-complete";
     }
 
     @PostMapping("/members")
@@ -83,8 +93,9 @@ public class MemberController {
         }
 
         request.clearPasswords();
+        redirectAttributes.addFlashAttribute("signupComplete", true);
         redirectAttributes.addFlashAttribute("successMessage", "회원가입이 완료되었습니다. 로그인해 주세요.");
-        return "redirect:/login";
+        return "redirect:/signup/complete";
     }
 
     @GetMapping("/members/check-email")

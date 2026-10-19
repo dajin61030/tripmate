@@ -14,6 +14,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configurers.SessionManagementConfigurer;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.web.HttpSessionOAuth2AuthorizedClientRepository;
@@ -36,7 +37,7 @@ public class SecurityConfig {
             GoogleMemberOidcUserService googleUserService,
             SocialOAuth2UserService socialUserService,
             @Qualifier("socialLoginClientRegistrationRepository")
-            ObjectProvider<ClientRegistrationRepository> clientRegistrations) throws Exception {
+            ObjectProvider<ClientRegistrationRepository> clientRegistrations) {
         DaoAuthenticationProvider memberAuthenticationProvider = new DaoAuthenticationProvider(userDetailsService);
         memberAuthenticationProvider.setPasswordEncoder(passwordEncoder);
         http
@@ -45,7 +46,7 @@ public class SecurityConfig {
                         // JSP로 넘어가는 내부 이동은 막지 않음 (빠지면 모든 화면이 403)
                         .dispatcherTypeMatchers(DispatcherType.FORWARD, DispatcherType.ERROR).permitAll()
                         // 로그인 없이 볼 수 있는 주소
-                        .requestMatchers(HttpMethod.GET, "/", "/signup", "/members/check-email", "/login",
+                        .requestMatchers(HttpMethod.GET, "/", "/signup", "/signup/complete", "/members/check-email", "/login",
                                 "/css/**", "/js/**", "/images/**",
                                 "/oauth2/authorization/google", "/login/oauth2/code/google",
                                 "/oauth2/authorization/kakao", "/login/oauth2/code/kakao",
@@ -63,7 +64,7 @@ public class SecurityConfig {
                         .failureUrl("/login?error")
                         .permitAll())
                 .sessionManagement(session -> session
-                        .sessionFixation(fixation -> fixation.changeSessionId()))
+                        .sessionFixation(SessionManagementConfigurer.SessionFixationConfigurer::changeSessionId))
                 .logout(logout -> logout
                         .logoutUrl("/logout")
                         .logoutSuccessUrl("/login?logout")

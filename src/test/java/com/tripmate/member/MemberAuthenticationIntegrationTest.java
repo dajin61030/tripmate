@@ -35,7 +35,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-/** Auth integration tests are pinned to a disposable H2 database, never the shared RDS. */
+/**
+ * Auth integration tests use disposable H2, never the shared RDS.
+ * auth-test-schema.sql creates the tables at runtime, without an IntelliJ data source.
+ * Only IDE data-source/reference inspections are excluded at the fixture SQL statements;
+ * these tests still execute every statement against the real in-memory schema.
+ */
 @SpringBootTest(properties = {
         "spring.config.import=",
         "app.google-login.enabled=false",
@@ -69,6 +74,8 @@ class MemberAuthenticationIntegrationTest {
             assertTrue(connection.getMetaData().getURL().startsWith("jdbc:h2:mem:tripmate-auth"),
                     "Auth tests must never write to a shared or external database");
         }
+        // Each test starts with empty fixtures, after the H2-only safety check above.
+        //noinspection SqlNoDataSourceInspection,SqlResolve,SqlWithoutWhere
         jdbc.update("DELETE FROM member");
     }
 
@@ -90,13 +97,51 @@ class MemberAuthenticationIntegrationTest {
     void signupPersistsOneNormalizedMemberWithOnlyABcryptHash() throws Exception {
         register("  TRAVELER@example.com  ", "  여행자  ");
 
+        //noinspection SqlNoDataSourceInspection,SqlResolve
         var member = jdbc.queryForMap("SELECT email, password, nickname FROM member");
         assertEquals("traveler@example.com", member.get("email"));
         assertEquals("여행자", member.get("nickname"));
-        String hash = (String) member.get("password");
+        String hash = assertInstanceOf(String.class, member.get("password"));
+        assertNotNull(hash, "Registered members must have a password hash");
         assertNotEquals(PASSWORD, hash);
         assertTrue(hash.startsWith("$2"));
         assertTrue(passwordEncoder.matches(PASSWORD, hash));
+    }
+
+    @Test
+    void signupCompletionRequiresAOneTimeSuccessfulRegistrationFlash() throws Exception {
+        mvc.perform(get("/signup/complete"))
+                .andExpect(redirectedUrl("/signup"));
+        mvc.perform(get("/signup/complete").param("signupComplete", "true"))
+                .andExpect(redirectedUrl("/signup"));
+
+        MockHttpSession session = verifiedSession("completion@example.com");
+        mvc.perform(signupPost("completion@example.com", session))
+                .andExpect(redirectedUrl("/signup/complete"))
+                .andExpect(flash().attribute("signupComplete", true))
+                .andExpect(flash().attribute("successMessage", "회원가입이 완료되었습니다. 로그인해 주세요."));
+        mvc.perform(get("/signup/complete").session(session))
+                .andExpect(status().isOk())
+                .andExpect(view().name("signup-complete"));
+        mvc.perform(get("/signup/complete").session(session))
+                .andExpect(redirectedUrl("/signup"));
+        assertEquals(1L, memberCount());
+    }
+
+    @Test
+    void signupCompletionRedirectsRespectTheApplicationContextPath() throws Exception {
+        mvc.perform(get("/tripmate/signup/complete").contextPath("/tripmate"))
+                .andExpect(redirectedUrl("/tripmate/signup"));
+
+        MockHttpSession session = verifiedSession("context-completion@example.com");
+        mvc.perform(post("/tripmate/members").contextPath("/tripmate").with(csrf()).session(session)
+                        .param("email", "context-completion@example.com").param("nickname", "완료확인")
+                        .param("password", PASSWORD).param("passwordConfirm", PASSWORD))
+                .andExpect(redirectedUrl("/tripmate/signup/complete"))
+                .andExpect(flash().attribute("signupComplete", true));
+        mvc.perform(get("/tripmate/signup/complete").contextPath("/tripmate").session(session))
+                .andExpect(status().isOk())
+                .andExpect(view().name("signup-complete"));
     }
 
     @Test
@@ -126,12 +171,17 @@ class MemberAuthenticationIntegrationTest {
                 .andExpect(model().attributeHasFieldErrors("signupRequest", "passwordConfirm"))
                 .andReturn();
         assertEquals(0L, memberCount());
-        var request = (SignupRequest) result.getModelAndView().getModel().get("signupRequest");
+        var modelAndView = result.getModelAndView();
+        assertNotNull(modelAndView);
+        var model = modelAndView.getModel();
+        var request = assertInstanceOf(SignupRequest.class, model.get("signupRequest"));
         assertNull(request.getPassword());
         assertNull(request.getPasswordConfirm());
-        var errors = (BindingResult) result.getModelAndView().getModel().get(
-                BindingResult.MODEL_KEY_PREFIX + "signupRequest");
-        assertNull(errors.getFieldError("passwordConfirm").getRejectedValue());
+        var errors = assertInstanceOf(BindingResult.class, model.get(
+                BindingResult.MODEL_KEY_PREFIX + "signupRequest"));
+        var confirmationError = errors.getFieldError("passwordConfirm");
+        assertNotNull(confirmationError);
+        assertNull(confirmationError.getRejectedValue());
     }
 
     @Test
@@ -166,9 +216,12 @@ class MemberAuthenticationIntegrationTest {
         var session = (MockHttpSession) result.getRequest().getSession(false);
         assertNotNull(session);
         assertNotEquals(oldId, session.getId());
-        var securityContext = (SecurityContext) session.getAttribute(
-                HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);
-        var principal = (MemberPrincipal) securityContext.getAuthentication().getPrincipal();
+        var securityContext = assertInstanceOf(SecurityContext.class, session.getAttribute(
+                HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY));
+        assertNotNull(securityContext, "Successful login must store a security context in the session");
+        var authentication = securityContext.getAuthentication();
+        assertNotNull(authentication);
+        var principal = assertInstanceOf(MemberPrincipal.class, authentication.getPrincipal());
         assertNull(principal.getPassword(), "A logged-in session must not retain the password hash");
         mvc.perform(get("/account").session(session))
                 .andExpect(status().isOk())
@@ -180,6 +233,7 @@ class MemberAuthenticationIntegrationTest {
     @Test
     void unknownWrongPasswordAndSocialOnlyAccountsAllFailGenerically() throws Exception {
         register("traveler@example.com", "여행자");
+        //noinspection SqlNoDataSourceInspection,SqlResolve
         jdbc.update("INSERT INTO member (email, password, nickname) VALUES (?, NULL, ?)",
                 "social@example.com", "소셜회원");
         for (String email : new String[]{"traveler@example.com", "missing@example.com", "social@example.com",
@@ -238,7 +292,7 @@ class MemberAuthenticationIntegrationTest {
                 .andExpect(authenticated())
                 .andReturn();
         var session = (MockHttpSession) result.getRequest().getSession(false);
-
+        assertNotNull(session);
         mvc.perform(post("/logout").with(csrf()).session(session))
                 .andExpect(redirectedUrl("/login?logout"))
                 .andExpect(unauthenticated())
@@ -270,9 +324,10 @@ class MemberAuthenticationIntegrationTest {
                 .andExpect(view().name("signup"))
                 .andExpect(model().attributeHasFieldErrors("signupRequest", "email"));
         assertEquals(0L, memberCount());
-        mvc.perform(signupPost("bound@example.com", verified)).andExpect(redirectedUrl("/login"));
+        mvc.perform(signupPost("bound@example.com", verified)).andExpect(redirectedUrl("/signup/complete"));
         // Delete only the disposable fixture to distinguish consumed proof from a duplicate rejection.
-        jdbc.update("DELETE FROM member");
+        //noinspection SqlNoDataSourceInspection,SqlResolve
+        assertEquals(1, jdbc.update("DELETE FROM member WHERE email = ?", "bound@example.com"));
         mvc.perform(signupPost("bound@example.com", verified))
                 .andExpect(view().name("signup"))
                 .andExpect(model().attributeHasFieldErrors("signupRequest", "email"));
@@ -299,7 +354,7 @@ class MemberAuthenticationIntegrationTest {
                 .andExpect(view().name("signup"))
                 .andExpect(model().attribute("emailVerified", true));
         mvc.perform(signupPost("retry-form@example.com", session))
-                .andExpect(redirectedUrl("/login"));
+                .andExpect(redirectedUrl("/signup/complete"));
         assertEquals(1L, memberCount());
     }
 
@@ -379,7 +434,7 @@ class MemberAuthenticationIntegrationTest {
                         .param("passwordConfirm", password)
                         .param("nickname", nickname))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/login"));
+                .andExpect(redirectedUrl("/signup/complete"));
     }
 
     private MockHttpSession verifiedSession(String email) throws Exception {
@@ -402,6 +457,9 @@ class MemberAuthenticationIntegrationTest {
     }
 
     private long memberCount() {
-        return jdbc.queryForObject("SELECT COUNT(*) FROM member", Long.class);
+        //noinspection SqlNoDataSourceInspection,SqlResolve
+        Long count = jdbc.queryForObject("SELECT COUNT(*) FROM member", Long.class);
+        assertNotNull(count);
+        return count;
     }
 }

@@ -21,6 +21,7 @@
     const confirmationInput = document.getElementById('passwordConfirm');
     const passwordError = document.getElementById('password-error');
     const confirmationError = document.getElementById('passwordConfirm-error');
+    let validatePasswords = () => {};
     if (passwordInput && confirmationInput && passwordError && confirmationError && passwordInput.form) {
         const form = passwordInput.form;
         const showFieldError = (input, errorElement, message) => {
@@ -28,7 +29,7 @@
             if (message) input.setAttribute('aria-invalid', 'true');
             else input.removeAttribute('aria-invalid');
         };
-        const validatePasswords = (showPasswordError, showConfirmationError) => {
+        validatePasswords = (showPasswordError, showConfirmationError) => {
             const passwordMessage = passwordValidationMessage(passwordInput.value);
             const confirmationMessage = !confirmationInput.value
                 ? '비밀번호 확인을 입력해 주세요.'
@@ -41,10 +42,12 @@
 
         passwordInput.addEventListener('input', () => validatePasswords(true, confirmationInput.value.length > 0));
         confirmationInput.addEventListener('input', () => validatePasswords(false, true));
-        form.addEventListener('submit', (event) => {
-            validatePasswords(true, true);
-            if (!form.reportValidity()) event.preventDefault();
-        });
+        if (!form.hasAttribute('data-signup-wizard')) {
+            form.addEventListener('submit', (event) => {
+                validatePasswords(true, true);
+                if (!form.reportValidity()) event.preventDefault();
+            });
+        }
         // Recheck autofilled values on submit before asking the browser to display validity errors.
         form.noValidate = true;
         validatePasswords(false, false);
@@ -67,6 +70,16 @@
         || !submitButton || !signupHint || !csrfInput || !emailInput.form) return;
 
     const form = emailInput.form;
+    const emailStep = document.getElementById('signup-step-email');
+    const detailsStep = document.getElementById('signup-step-details');
+    const wizard = form.hasAttribute('data-signup-wizard') && emailStep && detailsStep;
+    const title = document.getElementById('signup-title');
+    const description = document.getElementById('signup-description');
+    const verifiedEmailDisplay = document.getElementById('verified-email-display');
+    const changeEmailButton = document.getElementById('change-email');
+    const extraOptions = document.getElementById('signup-extra-options');
+    const steps = document.querySelectorAll('[data-signup-step]');
+    const submitLabel = submitButton.textContent;
     const normalizeEmail = (email) => email.trim().toLowerCase();
     const secondsRemaining = (deadline) => Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
     const responseSeconds = (value) => Number.isInteger(value) && value >= 0 && value <= 86400 ? value : 0;
@@ -83,34 +96,87 @@
     let codeLocked = false;
     let expiresAt = 0;
     let resendAt = 0;
+    let currentStep = 0;
 
     const isVerified = () => verifiedEmail !== ''
         && verifiedEmail === normalizeEmail(emailInput.value) && secondsRemaining(expiresAt) > 0;
 
-    const refreshControls = () => {
+    const updateStep = (verified, focusTransition) => {
+        if (!wizard) return;
+        const nextStep = verified ? 2 : 1;
+        const changed = currentStep !== nextStep;
+        currentStep = nextStep;
+        emailStep.hidden = verified;
+        // The verified email must still be included in the final form POST.
+        emailInput.readOnly = verified;
+        detailsStep.hidden = !verified;
+        detailsStep.disabled = !verified;
+        if (extraOptions) extraOptions.hidden = verified;
+        if (verifiedEmailDisplay) verifiedEmailDisplay.textContent = verified ? verifiedEmail : '';
+        if (title) title.textContent = verified ? '가입 정보를 입력해 주세요' : '이메일을 인증해 주세요';
+        if (description) description.textContent = verified
+            ? '닉네임과 비밀번호를 정하면 가입이 완료돼요.'
+            : '인증번호로 내 이메일을 확인할게요.';
+        steps.forEach((step) => {
+            const number = Number(step.dataset.signupStep);
+            if (number === nextStep) step.setAttribute('aria-current', 'step');
+            else step.removeAttribute('aria-current');
+            step.classList.toggle('is-complete', number < nextStep);
+        });
+        if (changed && focusTransition) {
+            if (title) title.focus();
+            else (verified ? document.getElementById('nickname') : emailInput)?.focus();
+        }
+    };
+
+    const refreshControls = (focusTransition = false) => {
         const cooldown = secondsRemaining(resendAt);
         const remaining = secondsRemaining(expiresAt);
         const verified = isVerified();
+        updateStep(verified, focusTransition);
         const canVerify = !verificationField.hidden && challengeEmail === normalizeEmail(emailInput.value)
             && remaining > 0 && !verified && !codeLocked;
-        sendButton.disabled = Boolean(busy) || cooldown > 0;
+        sendButton.disabled = Boolean(busy) || cooldown > 0 || (wizard && verified);
         sendButton.textContent = busy === 'send' ? '발송 중…'
             : (challengeEmail || verifiedEmail ? '인증번호 재발송' : '인증번호 받기');
         sendButton.setAttribute('aria-busy', String(busy === 'send'));
         verifyButton.disabled = Boolean(busy) || !canVerify;
-        verifyButton.textContent = busy === 'verify' ? '확인 중…' : (verified ? '인증 완료' : '인증 확인');
+        verifyButton.textContent = busy === 'verify' ? '확인 중…' : (verified ? '인증 완료' : '인증하고 다음으로');
         verifyButton.setAttribute('aria-busy', String(busy === 'verify'));
         codeInput.disabled = Boolean(busy) || !canVerify;
         submitButton.disabled = Boolean(busy) || !verified;
-        signupHint.textContent = verified ? '이메일 인증이 완료되었어요. 남은 시간 안에 가입을 완료해 주세요.'
+        submitButton.textContent = busy === 'submit' ? '가입 중…' : submitLabel;
+        submitButton.setAttribute('aria-busy', String(busy === 'submit'));
+        if (changeEmailButton) changeEmailButton.disabled = Boolean(busy);
+        const remainingLabel = `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`;
+        signupHint.textContent = verified ? `인증 완료 · ${remainingLabel} 안에 가입을 마쳐 주세요.`
             : '이메일 인증을 완료하면 가입할 수 있어요.';
         resendCountdown.hidden = cooldown === 0;
         resendCountdown.textContent = cooldown > 0 ? `${cooldown}초 후 인증번호를 다시 받을 수 있어요.` : '';
         countdown.textContent = remaining > 0 && !verificationField.hidden
-            ? `${verified ? '가입 완료까지' : '인증번호 유효 시간'} ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}` : '';
+            ? `${verified ? '가입 완료까지' : '인증번호 유효 시간'} ${remainingLabel}` : '';
+    };
+
+    const clearPasswords = () => {
+        [passwordInput, confirmationInput].forEach((input) => {
+            if (!input) return;
+            input.value = '';
+            input.type = 'password';
+            input.removeAttribute('aria-invalid');
+        });
+        [passwordError, confirmationError].forEach((element) => {
+            if (element) element.textContent = '';
+        });
+        document.querySelectorAll('[data-password-target]').forEach((button) => {
+            if (button.dataset.passwordTarget !== 'password' && button.dataset.passwordTarget !== 'passwordConfirm') return;
+            button.setAttribute('aria-pressed', 'false');
+            button.setAttribute('aria-label', '비밀번호 표시');
+        });
+        validatePasswords(false, false);
     };
 
     const clearVerification = () => {
+        if (wizard && (verifiedEmail || currentStep === 2)) clearPasswords();
         verifiedEmail = '';
         challengeEmail = '';
         codeLocked = false;
@@ -122,10 +188,14 @@
     };
 
     const expireIfNeeded = () => {
+        // The browser is submitting these values; do not disable or clear them mid-navigation.
+        if (busy === 'submit') return;
         if (expiresAt > 0 && secondsRemaining(expiresAt) === 0) {
-            verifiedEmail = '';
-            expiresAt = 0;
-            showStatus(verificationStatus, '인증 시간이 만료되었습니다. 인증번호를 다시 받아 주세요.', 'error');
+            const wasDetailsStep = wizard && currentStep === 2;
+            clearVerification();
+            showStatus(emailStatus, '인증 시간이 만료되었습니다. 인증번호를 다시 받아 주세요.', 'error');
+            refreshControls(wasDetailsStep);
+            return;
         }
         refreshControls();
     };
@@ -144,10 +214,16 @@
         if ((challengeEmail && challengeEmail !== normalizeEmail(emailInput.value))
             || (verifiedEmail && verifiedEmail !== normalizeEmail(emailInput.value))) emailChanged();
     });
+    changeEmailButton?.addEventListener('click', () => {
+        if (busy) return;
+        emailChanged();
+        emailInput.focus();
+    });
 
     const requestVerification = async (operation) => {
         if (busy || !emailInput.reportValidity()) return;
         expireIfNeeded();
+        if (wizard && isVerified()) return;
         if (operation === 'send' && secondsRemaining(resendAt) > 0) return;
         if (operation === 'verify') {
             if (codeLocked || challengeEmail !== normalizeEmail(emailInput.value) || secondsRemaining(expiresAt) === 0) return;
@@ -198,8 +274,10 @@
             }
             const result = await response.json();
             if (version !== requestVersion || emailInput.value !== submittedEmail) return;
-            if (typeof result.message !== 'string' || typeof result.verified !== 'boolean') {
-                throw new Error('Unexpected verification response');
+            if (result === null || typeof result !== 'object' || Array.isArray(result)
+                || typeof result.message !== 'string' || typeof result.verified !== 'boolean') {
+                showStatus(status, '인증 요청을 처리할 수 없습니다. 연결 상태를 확인하고 다시 시도해 주세요.', 'error');
+                return;
             }
             const retryAfter = responseSeconds(result.retryAfterSeconds);
             if (retryAfter > 0) resendAt = Math.max(resendAt, Date.now() + retryAfter * 1000);
@@ -233,7 +311,7 @@
         } finally {
             if (version === requestVersion) {
                 busy = '';
-                refreshControls();
+                refreshControls(true);
                 if (operation === 'send' && !verificationField.hidden && !isVerified()) codeInput.focus();
             }
         }
@@ -253,11 +331,39 @@
         }
     });
     form.addEventListener('submit', (event) => {
-        expireIfNeeded();
-        if (busy || !isVerified()) {
+        if (event.defaultPrevented) return;
+        if (busy) {
             event.preventDefault();
-            showStatus(emailStatus, '먼저 이메일 인증을 완료해 주세요.', 'error');
-            emailInput.focus();
+            return;
+        }
+        if (verifiedEmail && verifiedEmail !== normalizeEmail(emailInput.value)) emailChanged();
+        expireIfNeeded();
+        if (!isVerified()) {
+            event.preventDefault();
+            if (wizard) {
+                requestVerification(!verificationField.hidden && !codeLocked ? 'verify' : 'send');
+            } else {
+                showStatus(emailStatus, '먼저 이메일 인증을 완료해 주세요.', 'error');
+                emailInput.focus();
+            }
+            return;
+        }
+        validatePasswords(true, true);
+        if (!form.reportValidity()) {
+            event.preventDefault();
+            return;
+        }
+        // Disable only buttons: disabling the fieldset would omit its values from the POST.
+        busy = 'submit';
+        submitButton.disabled = true;
+        submitButton.textContent = '가입 중…';
+        submitButton.setAttribute('aria-busy', 'true');
+        if (changeEmailButton) changeEmailButton.disabled = true;
+    });
+    emailInput.addEventListener('keydown', (event) => {
+        if (wizard && event.key === 'Enter') {
+            event.preventDefault();
+            requestVerification(!verificationField.hidden && !codeLocked ? 'verify' : 'send');
         }
     });
 
@@ -272,5 +378,19 @@
     }
     refreshControls();
     window.setInterval(expireIfNeeded, 1000);
-    window.addEventListener('pageshow', expireIfNeeded);
+    window.addEventListener('pageshow', (event) => {
+        const returnedFromSubmission = event.persisted && busy === 'submit';
+        requestVersion += 1;
+        activeRequest?.abort();
+        busy = '';
+        if (returnedFromSubmission) {
+            // A successful POST consumes the server's proof. Back must not revive it or passwords.
+            clearVerification();
+            showStatus(emailStatus, '보안을 위해 이메일을 다시 인증해 주세요. 가입을 마쳤다면 로그인해 주세요.', '');
+            refreshControls(true);
+            return;
+        }
+        if (verifiedEmail && verifiedEmail !== normalizeEmail(emailInput.value)) emailChanged();
+        expireIfNeeded();
+    });
 })();

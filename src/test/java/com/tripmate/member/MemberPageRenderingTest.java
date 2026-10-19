@@ -49,6 +49,7 @@ class MemberPageRenderingTest {
         HttpClient client = newClient();
         HttpResponse<String> signup = get(client, "/signup");
         assertEquals(200, signup.statusCode());
+        assertCleanTemplateMarkup(signup);
         assertTrue(signup.body().contains("회원가입"));
         assertTrue(signup.body().contains("/css/auth.css"));
         assertEquals(200, get(client, "/css/auth.css").statusCode());
@@ -72,11 +73,22 @@ class MemberPageRenderingTest {
                 "password", "Rendering!123", "passwordConfirm", "Rendering!123",
                 "_csrf", csrf(signup)));
         assertEquals(302, registration.statusCode());
-        assertEquals("/login", location(registration));
+        assertEquals("/signup/complete", location(registration));
+
+        HttpResponse<String> completion = get(client, "/signup/complete");
+        assertEquals(200, completion.statusCode());
+        assertCleanTemplateMarkup(completion);
+        assertTrue(completion.body().contains("회원가입이 완료되었습니다."));
+        assertTrue(completion.body().contains("href=\"/login\""));
+        assertFalse(completion.body().contains("render@example.com"));
+        assertFalse(completion.body().contains("Rendering!123"));
+        HttpResponse<String> reloadedCompletion = get(client, "/signup/complete");
+        assertEquals(302, reloadedCompletion.statusCode());
+        assertEquals("/signup", location(reloadedCompletion));
 
         HttpResponse<String> login = get(client, "/login");
         assertEquals(200, login.statusCode());
-        assertTrue(login.body().contains("회원가입이 완료되었습니다."));
+        assertCleanTemplateMarkup(login);
         HttpResponse<String> authenticated = post(client, "/login", Map.of(
                 "email", "render@example.com", "password", "Rendering!123", "_csrf", csrf(login)));
         assertEquals(302, authenticated.statusCode());
@@ -84,6 +96,7 @@ class MemberPageRenderingTest {
 
         HttpResponse<String> account = get(client, "/account");
         assertEquals(200, account.statusCode());
+        assertCleanTemplateMarkup(account);
         assertTrue(account.body().contains("&lt;b&gt;테스트&lt;/b&gt;"));
         assertFalse(account.body().contains("<b>테스트</b>"));
         assertFalse(account.body().contains("Rendering!123"));
@@ -95,6 +108,23 @@ class MemberPageRenderingTest {
         HttpResponse<String> protectedPage = get(client, "/account");
         assertEquals(302, protectedPage.statusCode());
         assertEquals("/login", location(protectedPage));
+    }
+
+    @Test
+    void homeRendersExplicitSvgTagsWithoutExposingIdeMetadata() throws Exception {
+        HttpResponse<String> home = get(newClient(), "/");
+        assertEquals(200, home.statusCode());
+        assertCleanTemplateMarkup(home);
+    }
+
+    @Test
+    void signupCompletionCannotBeOpenedDirectlyOrForgedWithAQueryParameter() throws Exception {
+        HttpClient client = newClient();
+        for (String path : new String[]{"/signup/complete", "/signup/complete?signupComplete=true"}) {
+            HttpResponse<String> response = get(client, path);
+            assertEquals(302, response.statusCode());
+            assertEquals("/signup", location(response));
+        }
     }
 
     @Test
@@ -117,6 +147,18 @@ class MemberPageRenderingTest {
             count++;
         }
         assertEquals(2, count);
+    }
+
+    private static void assertCleanTemplateMarkup(HttpResponse<String> response) {
+        assertFalse(response.body().contains("@elvariable"), "IDE type hints must stay in JSP-only comments");
+        var svg = Pattern.compile("<svg\\b[^>]*>.*?</svg>", Pattern.DOTALL).matcher(response.body());
+        var selfClosingShape = Pattern.compile("<(?:path|circle|rect|ellipse|line|polyline|polygon)\\b[^>]*?/\\s*>");
+        int svgCount = 0;
+        while (svg.find()) {
+            assertFalse(selfClosingShape.matcher(svg.group()).find(), "SVG shapes must have explicit closing tags");
+            svgCount++;
+        }
+        assertTrue(svgCount > 0, "The page should retain its SVG icons");
     }
 
     private HttpClient newClient() {
