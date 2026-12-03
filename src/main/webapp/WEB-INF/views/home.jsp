@@ -1,5 +1,6 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -7,20 +8,25 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Tripmate · 함께 떠나는 여행의 시작</title>
     <c:url var="authCss" value="/css/auth.css" />
-    <c:url var="journeyImageUrl" value="/images/tripmate-intro.png" />
+    <c:url var="homeImageUrl" value="/images/tripmate-coastal-mountains.jpg" />
     <link rel="stylesheet" href="<c:out value='${authCss}' />">
+    <script defer src="<c:url value='/js/conversion-tracking.js' />"></script>
+    <script defer src="<c:url value='/js/home-analytics.js' />"></script>
 </head>
-<body>
+<body data-ga4-measurement-id="<c:out value='${ga4MeasurementId}' />" data-ga4-debug="${ga4Debug}">
 <c:url var="homeUrl" value="/" />
 <c:url var="loginUrl" value="/login" />
 <c:url var="signupUrl" value="/signup" />
 <c:url var="accountUrl" value="/account" />
+<c:url var="tripsUrl" value="/trips" />
+<c:url var="newTripUrl" value="/trips/new" />
 <a class="skip-link" href="#main">본문으로 바로가기</a>
 <header class="site-header">
     <a class="brand" href="<c:out value='${homeUrl}' />" aria-label="Tripmate 홈"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="m16.8 7.2-3 6.6-6.6 3 3-6.6 6.6-3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path><path d="m10.2 10.2 3.6 3.6" stroke="currentColor" stroke-width="1.6"></path><path d="M12 3v2m9 7h-2M12 21v-2M3 12h2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg></span>tripmate</a>
     <nav class="site-nav" aria-label="회원 메뉴">
         <c:choose>
             <c:when test="${pageContext.request.userPrincipal ne null}">
+                <a class="nav-link" href="<c:out value='${tripsUrl}' />">내 여행</a>
                 <a class="nav-cta" href="<c:out value='${accountUrl}' />">내 계정</a>
             </c:when>
             <c:otherwise>
@@ -39,7 +45,8 @@
             <div class="home-actions">
                 <c:choose>
                     <c:when test="${pageContext.request.userPrincipal ne null}">
-                        <a class="button button-primary" href="<c:out value='${accountUrl}' />">내 계정으로 이동</a>
+                        <a class="button button-primary" href="<c:out value='${newTripUrl}' />">AI 맞춤 코스 만들기</a>
+                        <a class="button button-secondary" href="<c:out value='${accountUrl}' />">내 계정</a>
                     </c:when>
                     <c:otherwise>
                         <a class="button button-primary" href="<c:out value='${signupUrl}' />">회원가입하고 시작하기</a>
@@ -58,7 +65,7 @@
         </div>
         <figure class="journey-photo home-photo">
             <div class="journey-image-crop">
-                <img class="journey-image" src="<c:out value='${journeyImageUrl}' />" alt="해안길을 함께 걷는 두 여행자" width="1117" height="1286" loading="lazy">
+                <img class="journey-image" src="<c:out value='${homeImageUrl}' />" alt="푸른 바다와 숲이 우거진 산이 만나는 해안 풍경" width="1536" height="1024" fetchpriority="high">
             </div>
             <figcaption class="sr-only">좋은 여행은, 함께하는 마음부터.</figcaption>
         </figure>
@@ -83,6 +90,18 @@
                 <p>Tripmate와 함께 첫걸음을 내디뎌요.</p>
             </article>
         </div>
+        <p class="home-visit-count">
+            <c:choose>
+                <c:when test="${homeVisitCount ne null}">누적 홈 방문 <strong><fmt:formatNumber value="${homeVisitCount}" /></strong>회</c:when>
+                <c:otherwise>홈 방문 수를 불러올 수 없어요.</c:otherwise>
+            </c:choose>
+        </p>
+        <c:url var="homeAnalyticsUrl" value="/analytics/home-visitors" />
+        <figure class="home-analytics" data-home-analytics="<c:out value='${homeAnalyticsUrl}' />">
+            <figcaption>일별 홈 방문 <span>최근 7일 · 오늘 포함</span></figcaption>
+            <p class="home-analytics-status" role="status">방문 데이터를 불러오는 중이에요.</p>
+            <ol class="home-analytics-bars" aria-label="날짜별 홈 방문 수" hidden></ol>
+        </figure>
     </section>
 </main>
 <footer class="site-footer"><p><strong>tripmate</strong><span>좋은 여행은, 함께하는 마음부터.</span></p><p>© 2026 Tripmate. All rights reserved.</p></footer>

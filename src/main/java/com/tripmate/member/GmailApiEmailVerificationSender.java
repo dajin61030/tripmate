@@ -17,6 +17,8 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.Map;
 import java.util.Properties;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -26,12 +28,16 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Gmail send-only OAuth credentials belong to the service, never to registering users. */
 @Component
 public class GmailApiEmailVerificationSender implements EmailVerificationSender {
     static final URI TOKEN_URI = URI.create("https://oauth2.googleapis.com/token");
     static final URI SEND_URI = URI.create("https://gmail.googleapis.com/gmail/v1/users/me/messages/send");
+    private static final Logger log = LoggerFactory.getLogger(GmailApiEmailVerificationSender.class);
+    private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Duration HTTP_TIMEOUT = Duration.ofSeconds(5);
 
     private final String clientId;
@@ -95,6 +101,8 @@ public class GmailApiEmailVerificationSender implements EmailVerificationSender 
                     throw retryFailure;
                 }
             }
+        } catch (EmailVerificationException exception) {
+            throw exception;
         } catch (RuntimeException | MessagingException | IOException exception) {
             // Provider responses can contain credentials or addresses. Never attach/log the cause.
             throw unavailable();
@@ -171,11 +179,21 @@ public class GmailApiEmailVerificationSender implements EmailVerificationSender 
         form.add("client_secret", clientSecret);
         form.add("refresh_token", refreshToken);
         Instant requestedAt = clock.instant();
-        Map<?, ?> response = client.post().uri(TOKEN_URI)
-                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                .accept(MediaType.APPLICATION_JSON)
-                .body(form)
-                .retrieve().body(Map.class);
+        Map<?, ?> response;
+        try {
+            response = client.post().uri(TOKEN_URI)
+                    .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                    .accept(MediaType.APPLICATION_JSON)
+                    .body(form)
+                    .retrieve().body(Map.class);
+        } catch (RestClientResponseException exception) {
+            if (exception.getStatusCode().value() == 400 && authorizationRejected(exception)) {
+                log.warn("Gmail rejected the signup sender refresh token. Reauthorize the sender and update GMAIL_REFRESH_TOKEN.");
+                throw new EmailVerificationException(HttpStatus.SERVICE_UNAVAILABLE,
+                        "인증 이메일을 보낼 수 없습니다. 발송 계정의 재인증이 필요합니다. 관리자에게 문의해 주세요.", 60);
+            }
+            throw exception;
+        }
         if (response == null || !(response.get("access_token") instanceof String token)
                 || token.isBlank() || token.length() > 8192 || !token.matches("[A-Za-z0-9._~+/-]+=*")
                 || !(response.get("token_type") instanceof String tokenType)
@@ -189,6 +207,15 @@ public class GmailApiEmailVerificationSender implements EmailVerificationSender 
         }
         long margin = Math.min(60, Math.max(1, lifetime / 10));
         return new AccessToken(token, requestedAt.plusSeconds(lifetime - margin));
+    }
+
+    private static boolean authorizationRejected(RestClientResponseException exception) {
+        try {
+            return "invalid_grant".equals(JSON.readTree(exception.getResponseBodyAsByteArray())
+                    .path("error").asString(""));
+        } catch (JacksonException malformed) {
+            return false;
+        }
     }
 
     private void sendMessage(String rawMessage, AccessToken token) {

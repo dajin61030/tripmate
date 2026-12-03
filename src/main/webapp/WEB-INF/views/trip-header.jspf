@@ -1,0 +1,15 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:url var="homeUrl" value="/" />
+<c:url var="tripsUrl" value="/trips" />
+<c:url var="accountUrl" value="/account" />
+<header class="site-header trip-site-header">
+    <a class="brand" href="<c:out value='${homeUrl}' />" aria-label="Tripmate 홈">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="m16.8 7.2-3 6.6-6.6 3 3-6.6 6.6-3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path><path d="m10.2 10.2 3.6 3.6" stroke="currentColor" stroke-width="1.6"></path><path d="M12 3v2m9 7h-2M12 21v-2M3 12h2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg></span>
+        tripmate
+    </a>
+    <nav class="site-nav" aria-label="회원 메뉴">
+        <a class="nav-link" href="<c:out value='${tripsUrl}' />" aria-current="${tripListPage ? 'page' : 'false'}">내 여행</a>
+        <a class="nav-cta" href="<c:out value='${accountUrl}' />">내 계정</a>
+    </nav>
+</header>
+<script defer src="<c:url value='/js/conversion-tracking.js' />"></script>

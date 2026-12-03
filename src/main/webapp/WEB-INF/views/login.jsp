@@ -14,11 +14,12 @@
     <title>로그인 · TripMate</title>
     <c:url var="authCss" value="/css/auth.css" />
     <c:url var="authUiJs" value="/js/auth-ui.js" />
-    <c:url var="journeyImageUrl" value="/images/tripmate-intro.png" />
+    <script defer src="<c:url value='/js/conversion-tracking.js' />"></script>
+    <c:url var="journeyImageUrl" value="/images/tripmate-intro.jpg" />
     <link rel="stylesheet" href="<c:out value='${authCss}' />">
     <script src="<c:out value='${authUiJs}' />" defer></script>
 </head>
-<body>
+<body data-conversion-event="<c:out value='${conversionEvent}' />" data-ga4-measurement-id="<c:out value='${ga4MeasurementId}' />" data-ga4-debug="${ga4Debug}">
 <c:url var="homeUrl" value="/" />
 <c:url var="loginUrl" value="/login" />
 <c:url var="signupUrl" value="/signup" />
@@ -33,7 +34,7 @@
         <h1 id="intro-title">다시 만나 반가워요.<br>다음 여행도 함께해요.</h1>
         <p class="intro-copy">익숙한 친구들과, 새로운 여행의 시작.<br>Tripmate에 로그인해 주세요.</p>
         <figure class="journey-photo">
-            <div class="journey-image-crop"><img class="journey-image" src="<c:out value='${journeyImageUrl}' />" alt="해안길을 함께 걷는 두 여행자" width="1117" height="1286"></div>
+            <div class="journey-image-crop"><img class="journey-image" src="<c:out value='${journeyImageUrl}' />" alt="해안길을 함께 걷는 두 여행자" width="1499" height="1049"></div>
             <figcaption class="sr-only">OUR NEXT CHAPTER. 좋은 여행은, 함께하는 마음부터.</figcaption>
         </figure>
     </section>
@@ -42,6 +43,9 @@
         <p class="card-description">여행을 함께할 준비가 되셨나요?</p>
         <c:if test="${not empty successMessage}">
             <div class="notice notice-success" role="status"><c:out value="${successMessage}" /></div>
+        </c:if>
+        <c:if test="${param.expired ne null}">
+            <div class="notice notice-error" role="alert">로그인 화면이 만료되었어요. 이메일과 비밀번호를 다시 입력해 주세요.</div>
         </c:if>
         <c:if test="${param.error ne null}">
             <div class="notice notice-error" role="alert">로그인할 수 없습니다. 이메일과 비밀번호를 확인한 후 다시 시도해 주세요.</div>

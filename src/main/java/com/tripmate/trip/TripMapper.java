@@ -30,7 +30,7 @@ public interface TripMapper {
 
     @Insert("""
             INSERT INTO place (name, address, lat, lng, category, is_indoor)
-            VALUES (#{place.name}, #{place.address}, #{place.lat}, #{place.lng}, #{place.category}, #{place.indoor})
+            VALUES (#{place.name}, #{place.address}, #{place.lat,jdbcType=DECIMAL}, #{place.lng,jdbcType=DECIMAL}, #{place.category}, #{place.indoor})
             ON DUPLICATE KEY UPDATE place_id = place_id
             """)
     void upsertPlace(@Param("place") Place place);
@@ -40,6 +40,30 @@ public interface TripMapper {
 
     @Select("SELECT is_indoor FROM place WHERE place_id = #{id}")
     boolean indoor(long id);
+
+    @Select("""
+            SELECT name, address, lat, lng, category, is_indoor AS indoor
+            FROM place
+            WHERE is_indoor = TRUE
+              AND lat BETWEEN #{origin.lat} - 0.06 AND #{origin.lat} + 0.06
+              AND lng BETWEEN #{origin.lng} - 0.07 AND #{origin.lng} + 0.07
+            ORDER BY POWER(lat - #{origin.lat}, 2) + POWER(lng - #{origin.lng}, 2), place_id
+            LIMIT 24
+            """)
+    List<Place> findNearbyIndoorPlaces(@Param("origin") Place origin);
+
+    @Select("""
+            SELECT blog_json FROM place_review_cache
+            WHERE place_id = #{placeId} AND fetched_at >= TIMESTAMPADD(HOUR, -24, CURRENT_TIMESTAMP)
+            """)
+    String findFreshBlogPosts(long placeId);
+
+    @Insert("""
+            INSERT INTO place_review_cache (place_id, blog_json, fetched_at)
+            VALUES (#{placeId}, #{blogJson}, CURRENT_TIMESTAMP)
+            ON DUPLICATE KEY UPDATE blog_json = #{blogJson}, fetched_at = CURRENT_TIMESTAMP
+            """)
+    void upsertBlogPosts(@Param("placeId") long placeId, @Param("blogJson") String blogJson);
 
     @Insert("""
             INSERT INTO trip_place (day_id, place_id, version, sort_order, start_time, end_time, est_cost)
@@ -63,6 +87,20 @@ public interface TripMapper {
             """)
     List<Trip> findTrips(long memberId);
 
+    @Select("SELECT budget, themes FROM trip WHERE trip_id = #{tripId}")
+    ChartProfile findChartProfile(long tripId);
+
+    @Select("""
+            SELECT p.category, SUM(tp.est_cost) AS estimated_cost, COUNT(*) AS stop_count
+            FROM trip_day td
+            JOIN trip_place tp ON tp.day_id = td.day_id
+                AND tp.version = CASE WHEN td.plan_b_applied THEN 'PLAN_B' ELSE 'ORIGINAL' END
+            JOIN place p ON p.place_id = tp.place_id
+            WHERE td.trip_id = #{tripId}
+            GROUP BY p.category
+            """)
+    List<ChartCategory> findActiveChartCategories(long tripId);
+
     @Select("SELECT day_id, day_no, trip_date, plan_b_applied FROM trip_day WHERE trip_id = #{tripId} ORDER BY day_no")
     List<Day> findDays(long tripId);
 
@@ -79,6 +117,15 @@ public interface TripMapper {
             WHERE tp.day_id = #{dayId} AND tp.version = #{version} ORDER BY tp.sort_order, tp.item_id
             """)
     List<StoredStop> findStops(@Param("dayId") long dayId, @Param("version") String version);
+
+    @Update("""
+            UPDATE trip_place SET sort_order = sort_order + 1
+            WHERE day_id = #{dayId} AND version = 'ORIGINAL' AND sort_order >= #{position}
+            """)
+    void shiftOriginalStops(@Param("dayId") long dayId, @Param("position") int position);
+
+    @Delete("DELETE FROM trip_place WHERE day_id = #{dayId} AND version = #{version}")
+    void deleteStops(@Param("dayId") long dayId, @Param("version") String version);
 
     @Delete("DELETE FROM trip_place WHERE day_id = #{dayId} AND version = 'PLAN_B'")
     void deletePlanB(long dayId);

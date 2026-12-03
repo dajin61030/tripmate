@@ -50,3 +50,14 @@ client_secret*.json
 credentials.json
 token.json
 tokens.json
+
+
+# Deployment checkout exclusions
+*.zip
+*.pem
+*.key
+*.p12
+*.pfx
+application-secret.*
+.env*
+/var/

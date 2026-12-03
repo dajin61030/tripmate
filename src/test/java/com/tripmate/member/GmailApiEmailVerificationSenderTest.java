@@ -190,7 +190,14 @@ class GmailApiEmailVerificationSenderTest {
         server.expect(requestTo(GmailApiEmailVerificationSender.TOKEN_URI)).andRespond(withStatus(HttpStatus.BAD_REQUEST)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"error\":\"invalid_grant\",\"error_description\":\"revoked " + REFRESH_TOKEN + "\"}"));
-        assertUnavailable(() -> sender.sendCode("member@example.com", "123456"));
+        assertThatThrownBy(() -> sender.sendCode("member@example.com", "123456"))
+                .isInstanceOfSatisfying(EmailVerificationException.class, exception -> {
+                    assertThat(exception.getStatus()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+                    assertThat(exception.getRetryAfterSeconds()).isEqualTo(60);
+                    assertThat(exception.getMessage()).contains("발송 계정의 재인증이 필요합니다")
+                            .doesNotContain(CLIENT_SECRET, REFRESH_TOKEN, "invalid_grant");
+                    assertThat(exception.getCause()).isNull();
+                });
         assertThat(output.getAll()).doesNotContain(CLIENT_SECRET, REFRESH_TOKEN, "invalid_grant");
     }
 

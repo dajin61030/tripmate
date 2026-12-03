@@ -7,7 +7,7 @@
         <result column="password" property="password"/>
         <result column="nickname" property="nickname"/>
         <result column="kakaopay_link" property="kakaopayLink"/>
-        <result column="toss_link" property="tossLink"/>
+        <result column="toss_link" property="settlementAccount"/>
         <result column="created_at" property="createdAt"/>
     </resultMap>
 

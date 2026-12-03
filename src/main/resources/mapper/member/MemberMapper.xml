@@ -7,7 +7,7 @@
         <result column="password" property="password"/>
         <result column="nickname" property="nickname"/>
         <result column="kakaopay_link" property="kakaopayLink"/>
-        <result column="toss_link" property="tossLink"/>
+        <result column="toss_link" property="settlementAccount"/>
         <result column="created_at" property="createdAt"/>
     </resultMap>
 
@@ -16,6 +16,16 @@
         FROM member
         WHERE email = #{email}
     </select>
+
+    <select id="findById" resultMap="memberResultMap">
+        SELECT member_id, email, password, nickname, kakaopay_link, toss_link, created_at
+        FROM member WHERE member_id = #{memberId}
+    </select>
+
+    <update id="updatePaymentLinks">
+        UPDATE member SET kakaopay_link = #{kakaopayLink}, toss_link = #{settlementAccount}
+        WHERE member_id = #{memberId}
+    </update>
 
     <insert id="insert" parameterType="com.tripmate.member.Member"
             useGeneratedKeys="true" keyProperty="memberId" keyColumn="member_id">

@@ -9,8 +9,19 @@ spring:
     url: jdbc:mysql://localhost:3306/tripdb?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+  servlet:
+    multipart:
+      max-file-size: 8MB
+      max-request-size: 9MB
 
 app:
+  public-base-url: ${TRIPMATE_PUBLIC_BASE_URL:}
+  analytics:
+    measurement-id: ${GA4_MEASUREMENT_ID:G-893EJ11RDQ}
+    home-counter-file: ${TRIPMATE_HOME_COUNTER_FILE:var/home-visits.txt}
+  ocr:
+    google-vision:
+      api-key: ${GOOGLE_CLOUD_VISION_API_KEY:}
   google-login:
     enabled: ${GOOGLE_LOGIN_ENABLED:false}
     client-id: ${GOOGLE_CLIENT_ID:}
@@ -29,12 +40,21 @@ app:
     refresh-token: ${GMAIL_REFRESH_TOKEN:}
     from-email: ${GMAIL_FROM_EMAIL:}
 
+
 mybatis:
   mapper-locations: classpath:mapper/**/*.xml
   configuration:
     map-underscore-to-camel-case: true
 
 server:
+  error:
+    include-stacktrace: never
+    include-message: never
+  forward-headers-strategy: native
+  tomcat:
+    remoteip:
+      protocol-header: X-Forwarded-Proto
+      internal-proxies: '127\.0\.0\.1|::1|0:0:0:0:0:0:0:1'
   servlet:
     session:
       timeout: 30m

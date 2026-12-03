@@ -1,0 +1,9 @@
+server:
+  address: ${TRIPMATE_LISTEN_ADDRESS:127.0.0.1}
+  port: ${TRIPMATE_PORT:8081}
+
+app:
+  public-base-url: ${TRIPMATE_PUBLIC_BASE_URL:http://localhost:8081}
+  analytics:
+    measurement-id: ${GA4_TEST_MEASUREMENT_ID:}
+    debug: true

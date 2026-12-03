@@ -11,7 +11,7 @@ public class Member {
     private String password;
     private String nickname;
     private String kakaopayLink;
-    private String tossLink;
+    private String settlementAccount;
     private LocalDateTime createdAt;
 
     public Long getMemberId() {
@@ -55,12 +55,12 @@ public class Member {
         this.kakaopayLink = kakaopayLink;
     }
 
-    public String getTossLink() {
-        return tossLink;
+    public String getSettlementAccount() {
+        return settlementAccount;
     }
 
-    public void setTossLink(String tossLink) {
-        this.tossLink = tossLink;
+    public void setSettlementAccount(String settlementAccount) {
+        this.settlementAccount = settlementAccount;
     }
 
     public LocalDateTime getCreatedAt() {

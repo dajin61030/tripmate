@@ -23,8 +23,8 @@ CREATE TABLE place (
                        place_id     BIGINT AUTO_INCREMENT PRIMARY KEY,
                        name         VARCHAR(100) NOT NULL,
                        address      VARCHAR(255) NOT NULL,
-                       lat          DECIMAL(10,7) NOT NULL,
-                       lng          DECIMAL(10,7) NOT NULL,
+                       lat          DECIMAL(10,7) NULL,
+                       lng          DECIMAL(10,7) NULL,
                        category     VARCHAR(20) NOT NULL COMMENT '맛집, 카페, 문화·전시, 액티비티, 자연·풍경, 쇼핑',
                        is_indoor    BOOLEAN NOT NULL DEFAULT FALSE,
                        phone        VARCHAR(20),
@@ -60,7 +60,7 @@ CREATE TABLE trip_member (
 );
 
 CREATE TABLE trip_invite (
-                             token      CHAR(36) PRIMARY KEY COMMENT 'UUID',
+                             token      CHAR(36) PRIMARY KEY COMMENT '초대 코드는 8자, 참여 요청은 R+코드+회원번호 형식',
                              trip_id    BIGINT NOT NULL,
                              expires_at DATETIME NOT NULL,
                              revoked    BOOLEAN NOT NULL DEFAULT FALSE,

@@ -2,11 +2,15 @@ package com.tripmate.member;
 
 import jakarta.servlet.ServletContext;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.mockito.ArgumentCaptor;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.net.CookieManager;
 import java.net.CookiePolicy;
@@ -16,6 +20,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -31,6 +36,8 @@ import static org.mockito.Mockito.verify;
         "app.google-login.enabled=false",
         "app.kakao-login.enabled=false", "app.naver-login.enabled=false",
         "server.address=127.0.0.1",
+        "app.public-base-url=https://tripmate-analytics.example.test",
+        "app.analytics.measurement-id=G-HOMECHECK",
         "spring.datasource.url=jdbc:h2:mem:tripmate-auth-pages;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE",
         "spring.datasource.driver-class-name=org.h2.Driver",
         "spring.datasource.username=sa",
@@ -40,9 +47,65 @@ import static org.mockito.Mockito.verify;
 })
 class MemberPageRenderingTest {
 
+    @TempDir static Path counterDirectory;
+
+    @DynamicPropertySource
+    static void counterFile(DynamicPropertyRegistry registry) {
+        registry.add("app.analytics.home-counter-file", () -> counterDirectory.resolve("home-visits.txt").toString());
+    }
+
     @LocalServerPort int port;
     @Autowired ServletContext servletContext;
     @MockitoBean EmailVerificationSender emailSender;
+
+    @Test
+    void countsEachHomeSessionOnceAndTracksOnlyTheConfiguredPublicOrigin() throws Exception {
+        HttpClient first = newClient();
+        HttpResponse<String> home = get(first, "/");
+        long previous = homeVisits(home);
+        assertTrue(home.body().contains("/js/home-analytics.js"));
+        assertTrue(home.body().indexOf("누적 홈 방문") < home.body().indexOf("일별 홈 방문"));
+        HttpResponse<String> graph = get(first, "/analytics/home-visitors");
+        assertEquals(200, graph.statusCode());
+        var graphData = JsonMapper.builder().build().readTree(graph.body());
+        assertEquals("ok", graphData.path("status").asString());
+        assertEquals(7, graphData.path("days").size());
+        assertEquals(previous, graphData.path("days").path(6).path("visits").asLong(-1));
+        assertTrue(home.headers().firstValue("Cache-Control").orElse("").contains("no-store"));
+        assertTrue(home.body().contains("data-ga4-measurement-id=\"\""));
+        assertEquals(previous, homeVisits(get(first, "/")));
+
+        HttpClient second = newClient();
+        HttpResponse<String> forwardedHome = second.send(HttpRequest.newBuilder(uri("/"))
+                        .header("X-Forwarded-Host", "tripmate-analytics.example.test")
+                        .header("X-Forwarded-Proto", "https")
+                        .GET().build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        assertTrue(forwardedHome.body().contains("data-ga4-measurement-id=\"G-HOMECHECK\""));
+        assertEquals(previous + 1, homeVisits(forwardedHome));
+    }
+
+    private static long homeVisits(HttpResponse<String> response) {
+        assertEquals(200, response.statusCode());
+        var count = Pattern.compile("누적 홈 방문 <strong>([0-9,]+)</strong>").matcher(response.body());
+        assertTrue(count.find());
+        return Long.parseLong(count.group(1).replace(",", ""));
+    }
+
+    @Test
+    void anExpiredLoginFormReturnsToAFreshLoginPage() throws Exception {
+        String tokenFromOldSession = csrf(get(newClient(), "/login"));
+        HttpClient current = newClient();
+        HttpResponse<String> rejected = post(current, "/login", Map.of(
+                "email", "stale@example.test", "password", "MustStayPrivate!123", "_csrf", tokenFromOldSession));
+
+        assertEquals(303, rejected.statusCode());
+        assertEquals("/login?expired", location(rejected));
+        HttpResponse<String> retry = get(current, "/login?expired");
+        assertEquals(200, retry.statusCode());
+        assertTrue(retry.body().contains("로그인 화면이 만료되었어요."));
+        assertFalse(retry.body().contains("MustStayPrivate"));
+        assertNotEquals(tokenFromOldSession, csrf(retry));
+    }
 
     @Test
     void renderedFormsCompleteSignupLoginAndLogoutWithoutExposingUserHtml() throws Exception {

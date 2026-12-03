@@ -17,8 +17,9 @@
     <link rel="stylesheet" href="<c:out value='${authCss}' />">
     <script src="<c:out value='${signupJs}' />" defer></script>
     <script src="<c:out value='${authUiJs}' />" defer></script>
+    <script defer src="<c:url value='/js/conversion-tracking.js' />"></script>
 </head>
-<body>
+<body data-ga4-measurement-id="<c:out value='${ga4MeasurementId}' />" data-ga4-debug="${ga4Debug}">
 <c:url var="homeUrl" value="/" />
 <c:url var="loginUrl" value="/login" />
 <c:url var="membersUrl" value="/members" />
