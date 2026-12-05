@@ -35,14 +35,16 @@
         <p class="expense-help">영수증을 읽으면 날짜·가게·금액을 입력란에 채워요. 인식한 값은 저장 전에 확인해 주세요.</p>
         <p class="expense-help">결제자는 로그인한 회원으로 기록돼요.</p>
         <p class="expense-help">사진은 글자 인식을 위해 Google Cloud Vision으로 전송되고, TripMate 서버에는 파일로 저장되지 않아요.</p>
-        <section class="receipt-sms-import" aria-labelledby="receipt-sms-title">
-            <h3 id="receipt-sms-title">결제 문자로 입력</h3>
-            <p>카드사 문자를 붙여넣으면 금액을 찾아 입력해요. 날짜와 가게명은 형식이 분명할 때만 채웁니다. 문자는 이 브라우저에서만 읽고 서버로 보내지 않아요.</p>
-            <label class="sr-only" for="payment-sms-text">결제 문자 내용</label>
-            <textarea id="payment-sms-text" rows="4" maxlength="4000" placeholder="카드 결제 문자를 붙여넣어 주세요"></textarea>
-            <button id="parse-payment-sms" class="trip-button secondary" type="button">문자에서 가져오기</button>
-            <p id="payment-sms-status" role="status" aria-live="polite"></p>
-        </section>
+        <details class="receipt-sms-import">
+            <summary>결제 문자로 입력</summary>
+            <div class="receipt-sms-fields">
+                <p>카드사 문자를 붙여넣으면 금액을 찾아 입력해요. 날짜와 가게명은 형식이 분명할 때만 채웁니다. 문자는 이 브라우저에서만 읽고 서버로 보내지 않아요.</p>
+                <label class="sr-only" for="payment-sms-text">결제 문자 내용</label>
+                <textarea id="payment-sms-text" rows="4" maxlength="4000" placeholder="카드 결제 문자를 붙여넣어 주세요"></textarea>
+                <button id="parse-payment-sms" class="trip-button secondary" type="button">문자에서 가져오기</button>
+                <p id="payment-sms-status" role="status" aria-live="polite"></p>
+            </div>
+        </details>
         <form id="receipt-ocr-form" class="receipt-ocr" action="<c:url value='/trips/${tripId}/expenses/ocr' />" method="post" enctype="multipart/form-data">
             <input type="hidden" name="<c:out value='${_csrf.parameterName}' />" value="<c:out value='${_csrf.token}' />">
             <span class="receipt-label">영수증 사진 (JPG, PNG, WEBP / 8MB 이하)</span>

@@ -25,7 +25,10 @@
             <h1>내 여행</h1>
             <p>저장한 여행을 열어 날짜별 일정을 확인하세요.</p>
         </div>
-        <a class="button button-primary" href="<c:url value='/trips/new' />">+ 새 여행 만들기</a>
+        <div class="trip-library-actions">
+            <a class="button button-secondary" href="<c:url value='/trips/join' />">초대 코드 입력</a>
+            <a class="button button-primary" href="<c:url value='/trips/new' />">+ 새 여행 만들기</a>
+        </div>
     </div>
     <c:choose>
         <c:when test="${empty trips}">

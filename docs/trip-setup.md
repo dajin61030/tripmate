@@ -6,8 +6,12 @@ IntelliJ에서 이 폴더의 `build.gradle`을 열고 JDK 21로 설정합니다.
 | --- | --- |
 | `GEMINI_API_KEY` | Gemini Developer API 키 |
 | `GEMINI_MODEL` | 키에서 사용 가능한 모델 ID. 기본값은 `gemini-3.8-flash` |
-| `NAVER_SEARCH_CLIENT_ID` | 네이버 검색 API를 사용하는 애플리케이션의 Client ID |
-| `NAVER_SEARCH_CLIENT_SECRET` | 같은 애플리케이션의 Client Secret |
+| `NAVER_API_HUB_CLIENT_ID` | NAVER API HUB 애플리케이션의 Client ID. 지역 검색과 블로그 검색에 사용 |
+| `NAVER_API_HUB_CLIENT_SECRET` | NAVER API HUB Client Secret |
+| `NAVER_SEARCH_CLIENT_ID` | 기존 네이버 개발자센터 검색 API Client ID. API HUB 키가 없을 때 블로그 검색에 사용 |
+| `NAVER_SEARCH_CLIENT_SECRET` | 기존 네이버 개발자센터 검색 API Client Secret |
+
+블로그 검색은 NAVER API HUB 키를 우선 사용합니다. 기존 네이버 개발자센터 검색 API 키도 블로그 검색에 사용할 수 있지만, 네이버 안내에 따라 2027년 6월 30일 지원 종료 예정입니다. NAVER API HUB 애플리케이션에는 **블로그 검색** API 권한이 선택되어 있어야 합니다.
 
 공유 DB에 `trip`, `trip_member`, `trip_day`, `trip_place`, `place`가 있는지 팀 DB 설정에서 확인합니다. 이 기능은 기존 [스키마](../db/schema.sql)를 사용합니다. Open-Meteo 날씨 조회는 기본 설정에서 별도 키를 사용하지 않습니다.
 

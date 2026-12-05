@@ -27,6 +27,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.HtmlUtils;
@@ -44,15 +45,26 @@ class TripExternalApis {
     private final String model;
     private final String naverId;
     private final String naverSecret;
+    private final String naverSearchId;
+    private final String naverSearchSecret;
 
+    @Autowired
     TripExternalApis(@Value("${GEMINI_API_KEY:}") String geminiKey,
                      @Value("${GEMINI_MODEL:gemini-3.8-flash}") String model,
                      @Value("${NAVER_API_HUB_CLIENT_ID:}") String naverId,
-                     @Value("${NAVER_API_HUB_CLIENT_SECRET:}") String naverSecret) {
+                     @Value("${NAVER_API_HUB_CLIENT_SECRET:}") String naverSecret,
+                     @Value("${NAVER_SEARCH_CLIENT_ID:}") String naverSearchId,
+                     @Value("${NAVER_SEARCH_CLIENT_SECRET:}") String naverSearchSecret) {
         this.geminiKey = geminiKey;
         this.model = model;
         this.naverId = naverId;
         this.naverSecret = naverSecret;
+        this.naverSearchId = naverSearchId;
+        this.naverSearchSecret = naverSearchSecret;
+    }
+
+    TripExternalApis(String geminiKey, String model, String naverId, String naverSecret) {
+        this(geminiKey, model, naverId, naverSecret, "", "");
     }
 
     void requireGenerationSettings() {
@@ -221,12 +233,21 @@ class TripExternalApis {
                 .header("X-NCP-APIGW-API-KEY", naverSecret).GET();
     }
 
+    private HttpRequest.Builder legacyNaverBlogRequest(String query) {
+        return HttpRequest.newBuilder(URI.create("https://openapi.naver.com/v1/search/blog.json"
+                        + "?display=5&query=" + URLEncoder.encode(query, StandardCharsets.UTF_8)))
+                .header("X-Naver-Client-Id", naverSearchId)
+                .header("X-Naver-Client-Secret", naverSearchSecret).GET();
+    }
+
     List<BlogPost> blogPosts(String query) {
-        if (naverId.isBlank() || naverSecret.isBlank()) {
+        boolean useApiHub = !naverId.isBlank() && !naverSecret.isBlank();
+        boolean useLegacySearchApi = !naverSearchId.isBlank() && !naverSearchSecret.isBlank();
+        if (!useApiHub && !useLegacySearchApi) {
             throw new TripFailure("네이버 블로그 검색 설정이 필요해요.");
         }
         try {
-            var request = naverSearchRequest("blog", query);
+            var request = useApiHub ? naverSearchRequest("blog", query) : legacyNaverBlogRequest(query);
             JsonNode items = send(request, System.nanoTime() + TimeUnit.SECONDS.toNanos(4), 4).path("items");
             if (!items.isArray()) throw new ApiFailure(false, 0);
             List<BlogPost> posts = new ArrayList<>();
@@ -239,7 +260,17 @@ class TripExternalApis {
                 if (posts.size() == 5) break;
             }
             return posts;
-        } catch (ApiFailure | tools.jackson.core.JacksonException failure) {
+        } catch (ApiFailure failure) {
+            log.warn("NAVER blog search failed (status={}, kind={})", failure.statusCode, failure.kind);
+            if (failure.statusCode == 401 || failure.statusCode == 403) {
+                throw new TripFailure("네이버 검색 API 인증에 실패했어요. 키와 블로그 검색 권한을 확인해 주세요.");
+            }
+            if (failure.statusCode == 429) {
+                throw new TripFailure("네이버 블로그 검색 호출 한도를 초과했어요. 나중에 다시 시도해 주세요.");
+            }
+            throw new TripFailure("네이버 블로그 글을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.");
+        } catch (tools.jackson.core.JacksonException failure) {
+            log.warn("NAVER blog search returned an invalid response", failure);
             throw new TripFailure("네이버 블로그 글을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.");
         }
     }
